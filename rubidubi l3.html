@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Match Mania</title>
+    <style>
+        body,
+        html {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            font-family: Arial, sans-serif;
+        }
+
+        #game-container {
+            width: 100%;
+            height: 100vh;
+            background-color: lavender;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+        }
+
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(3, 100px);
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .square {
+            position: relative;
+            width: 100px;
+            height: 100px;
+            border: 2px solid #000;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 14px;
+            color: black;
+            text-align: center;
+        }
+
+        #hint {
+            position: top;
+        }
+
+        #time {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            width: 350px;
+            height: 100px;
+            background-color: #af4407eb;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 5px;
+            font-size: 16px;
+            margin-bottom: 10px;
+        }
+
+        #score1 {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            width: 350px;
+            height: 100px;
+            background-color: #4cc391;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 5px;
+            font-size: 16px;
+            margin-bottom: 10px;
+        }
+
+        /* Stats Section */
+        .stats-container {
+            display: flex;
+            justify-content: space-around;
+            width: 100%;
+            margin-top: 30px;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.5s ease, visibility 0s 0.5s;
+            /* Initially hidden */
+        }
+
+        canvas {
+            width: 300px;
+            height: 300px;
+        }
+
+        /* Stats Section becomes visible when scrolling */
+        .stats-visible {
+            opacity: 1;
+            visibility: visible;
+            transition: opacity 0.5s ease;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="game-container">
+        <h1>Match Mania Game</h1>
+        <div id="hint">
+            <font size="6" color="red">Click on: </font>
+            <font color="green" size="6"><span id="hintColor"></span></font>
+        </div>
+        <div id="time">Time Left: <span id="timeLeft">120</span> seconds</div>
+        <div id="score1">Score: <span id="score">0</span></div>
+
+        <!-- Color Name Buttons for Clicking -->
+        <div class="grid-container" id="gameBoard"></div>
+    </div>
+
+    <!-- Stats Section: Radar Chart and Donut Chart -->
+    <div class="stats-container" id="statsContainer">
+        <div>
+            <h4>Correct vs Incorrect Clicks</h4>
+            <canvas id="radarChart"></canvas>
+        </div>
+        <div>
+            <h4>Click Distribution (Donut Chart)</h4>
+            <canvas id="donutChart"></canvas>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        const initialColorNames = ["Red", "Green", "Blue", "Purple"];
+        const initialBoxColors = ["#FFCCCC", "#CCFFCC", "#CCE5FF", "#E5CCFF"];  // Colors for the blocks
+
+        let correctClickData = { Red: 0, Green: 0, Blue: 0, Purple: 0 };
+        let incorrectClickData = { Red: 0, Green: 0, Blue: 0, Purple: 0 };
+        let score = 0;
+        let timeLeft = 120;
+        let gameStarted = false;
+
+        // Chart.js Setup for Radar Chart (Spider Web) and Donut Chart
+        const radarChartCtx = document.getElementById("radarChart").getContext("2d");
+        const donutChartCtx = document.getElementById("donutChart").getContext("2d");
+
+        const radarChart = new Chart(radarChartCtx, {
+            type: 'radar',
+            data: {
+                labels: initialColorNames,
+                datasets: [{
+                    label: 'Correct Clicks',
+                    data: [0, 0, 0, 0],
+                    backgroundColor: 'rgba(0, 128, 0, 0.2)', // Green
+                    borderColor: 'green',
+                    borderWidth: 2
+                },
+                {
+                    label: 'Incorrect Clicks',
+                    data: [0, 0, 0, 0],
+                    backgroundColor: 'rgba(255, 0, 0, 0.2)', // Red
+                    borderColor: 'red',
+                    borderWidth: 2
+                }]
+            },
+            options: {
+                responsive: true,
+                scales: {
+                    r: {
+                        beginAtZero: true
+                    }
+                }
+            }
+        });
+
+        const donutChart = new Chart(donutChartCtx, {
+            type: 'doughnut',
+            data: {
+                labels: initialColorNames,
+                datasets: [{
+                    label: 'Click Distribution',
+                    data: [0, 0, 0, 0],
+                    backgroundColor: ['#FFCCCC', '#CCFFCC', '#CCE5FF', '#E5CCFF'],
+                }]
+            },
+            options: {
+                responsive: true
+            }
+        });
+
+        // Game logic
+        function startGame() {
+            if (!gameStarted) {
+                gameStarted = true;
+                score = 0;
+                timeLeft = 120;
+                document.getElementById("score").textContent = score;
+                document.getElementById("timeLeft").textContent = timeLeft;
+
+                const intervalId = setInterval(() => {
+                    timeLeft--;
+                    document.getElementById("timeLeft").textContent = timeLeft;
+                    if (timeLeft <= 0) {
+                        clearInterval(intervalId);
+                        gameStarted = false;
+                        alert("Game Over!");
+                    }
+                }, 1000);
+
+                updateHint();
+                createSquares();
+            }
+        }
+
+        // Create Game Squares (Color Blocks)
+        function createSquares() {
+            const gameBoard = document.getElementById("gameBoard");
+            gameBoard.innerHTML = "";
+
+            let gridSize = 3;
+            if (score >= 10) gridSize = 4; // Change grid size to 4x4 when score is 10 or more
+            if (score >= 20) randomizeBoxSize(); // Change block size randomly when score is 20 or more
+
+            // Create the grid
+            gameBoard.style.gridTemplateColumns = `repeat(${gridSize}, 100px)`;
+            let squares = [];
+            for (let i = 0; i < gridSize * gridSize; i++) {
+                const color = initialColorNames[Math.floor(Math.random() * initialColorNames.length)];
+                const square = document.createElement("div");
+                square.classList.add("square");
+                square.style.backgroundColor = initialBoxColors[Math.floor(Math.random() * initialBoxColors.length)]; // Random block color
+                square.setAttribute("data-color-name", color);
+                square.textContent = color; // Set color name as text
+                square.addEventListener("click", onSquareClick);
+                squares.push(square);
+            }
+            squares.forEach(square => gameBoard.appendChild(square));
+        }
+
+        // Handle color block clicks
+        function onSquareClick(event) {
+            const clickedColorName = event.target.getAttribute("data-color-name");
+            const hintColorName = document.getElementById("hintColor").textContent;
+
+            if (clickedColorName === hintColorName) {
+                correctClickData[clickedColorName]++;
+                score++;
+            } else {
+                incorrectClickData[clickedColorName]++;
+                score = Math.max(0, score - 1);
+            }
+
+            document.getElementById("score").textContent = score;
+            updateCharts();
+            updateHint();
+        }
+
+        // Randomly change block sizes
+        function randomizeBoxSize() {
+            const squares = document.querySelectorAll(".square");
+            squares.forEach((square) => {
+                const randomSize = Math.floor(Math.random() * 40) + 60; // Random size between 60 and 99 pixels
+                square.style.width = randomSize + "px";
+                square.style.height = randomSize + "px";
+            });
+        }
+
+        // Update charts
+        function updateCharts() {
+            // Update Radar Chart
+            radarChart.data.datasets[0].data = Object.values(correctClickData);
+            radarChart.data.datasets[1].data = Object.values(incorrectClickData);
+            radarChart.update();
+
+            // Update Donut Chart
+            const totalClicks = Object.values(correctClickData).reduce((acc, val) => acc + val, 0) +
+                Object.values(incorrectClickData).reduce((acc, val) => acc + val, 0);
+            const clickDistribution = Object.values(correctClickData).map(colorClicks => (colorClicks / totalClicks) * 100);
+            donutChart.data.datasets[0].data = clickDistribution;
+            donutChart.update();
+        }
+
+        // Update hint for the next color
+        function updateHint() {
+            const hintColor = initialColorNames[Math.floor(Math.random() * initialColorNames.length)];
+            document.getElementById("hintColor").textContent = hintColor;
+        }
+
+        // Detect scroll to make stats visible
+        window.onscroll = function () {
+            const statsContainer = document.getElementById("statsContainer");
+            if (window.scrollY > 100) { // When user scrolls 100px or more
+                statsContainer.classList.add("stats-visible");
+            }
+        };
+
+        // Start the game when the page loads
+        window.onload = function () {
+            startGame();
+        }
+    </script>
+</body>
+
+</html>

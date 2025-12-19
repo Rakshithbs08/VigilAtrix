@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pop to Shoot</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            text-align: center;
+            margin: 0;
+            background-color: #d7bae1;
+        }
+
+        .game-container {
+            margin-top: 30px;
+        }
+
+        h1 {
+            color: #007bff;
+        }
+
+        .bubble {
+            position: absolute;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            top: 30;
+            cursor: pointer;
+            animation: floatAnimation 3s infinite;
+            z-index: 2;
+            transition: transform 0.5s ease-in-out;
+        }
+
+        .score {
+            position: fixed;
+            top: 10px;
+            right: 10px;
+            background-color: #fff;
+            padding: 10px;
+            border-radius: 5px;
+            font-size: 20px;
+            font-weight: bold;
+        }
+
+        #totalTime {
+            position: fixed;
+            top: 10px;
+            left: 10px;
+            background-color: #fff;
+            padding: 10px;
+            border-radius: 5px;
+            font-size: 20px;
+        }
+
+        canvas {
+            margin: 20px auto;
+        }
+
+        @keyframes floatAnimation {
+            0% {
+                transform: translate(0px, -10px);
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="game-container">
+        <h1>Pop to Shoot</h1>
+        <div id="targetColor" style="font-size: 24px; font-weight: bold;"></div>
+        <div class="score">Score: <span id="scoreValue">0</span></div>
+        <div id="totalTime">Time: <span id="timeValue">0</span> seconds</div>
+    </div>
+
+    <!-- Line Chart -->
+    <div>
+        <h2>Score Over Time</h2>
+        <canvas id="scoreLineChart" width="400" height="200"></canvas>
+    </div>
+
+    <!-- Pie Chart -->
+    <div>
+        <h2>Bubble Colors Clicked</h2>
+        <canvas id="colorPieChart" width="400" height="200"></canvas>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.5.0/socket.io.min.js"></script>
+    <script>
+        const socket = io();
+
+        // Line chart setup
+        const lineChartCtx = document.getElementById("scoreLineChart").getContext("2d");
+        const lineChart = new Chart(lineChartCtx, {
+            type: "line",
+            data: {
+                labels: [],
+                datasets: [
+                    {
+                        label: "Score",
+                        data: [],
+                        borderColor: "blue",
+                        fill: false,
+                    },
+                ],
+            },
+            options: {
+                responsive: true,
+            },
+        });
+
+        // Pie chart setup
+        const pieChartCtx = document.getElementById("colorPieChart").getContext("2d");
+        const pieChart = new Chart(pieChartCtx, {
+            type: "pie",
+            data: {
+                labels: ["Red", "Blue", "Green", "Yellow", "Orange"],
+                datasets: [
+                    {
+                        data: [0, 0, 0, 0, 0],
+                        backgroundColor: ["red", "blue", "green", "yellow", "orange"],
+                    },
+                ],
+            },
+        });
+
+        // Update charts dynamically
+        socket.on("update_data", (data) => {
+            // Update line chart
+            lineChart.data.labels.push(data.time);
+            lineChart.data.datasets[0].data.push(data.score);
+            lineChart.update();
+
+            // Update pie chart
+            pieChart.data.datasets[0].data = Object.values(data.bubble_colors);
+            pieChart.update();
+
+            // Update score and time display
+            document.getElementById("scoreValue").textContent = data.score;
+            document.getElementById("timeValue").textContent = data.time;
+        });
+    </script>
+</body>
+
+</html>
